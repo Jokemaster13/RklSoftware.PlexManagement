@@ -254,7 +254,8 @@ public sealed class MediaDeleteService : IMediaDeleteService
     private static bool IsDeletable(string? type)
         => string.Equals(type, "movie", StringComparison.OrdinalIgnoreCase)
            || string.Equals(type, "episode", StringComparison.OrdinalIgnoreCase)
-           || string.Equals(type, "season", StringComparison.OrdinalIgnoreCase);
+           || string.Equals(type, "season", StringComparison.OrdinalIgnoreCase)
+           || string.Equals(type, "show", StringComparison.OrdinalIgnoreCase);
 
     private static string? TruncateReason(string? reason)
     {

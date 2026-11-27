@@ -85,17 +85,21 @@ public sealed class MediaDeleteServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Show_type_is_not_deletable()
+    public async Task Show_is_deletable()
     {
         var service = CreateService();
-        var act = async () => await service.DeleteAsync(
-            new DeleteMediaRequest { Mode = DeleteMode.MediaAndMetadata, ConfirmationTitle = "The Wire (2002)" },
+        var result = await service.DeleteAsync(
+            new DeleteMediaRequest(),
             "5", "admin", "Admin", null, CancellationToken.None);
 
-        var ex = await act.Should().ThrowAsync<MediaDeleteException>();
-        ex.Which.Error.Should().Be("type_not_deletable");
-        _plex.DeleteMetadataCount.Should().Be(0);
-        (await LastAuditAsync()).ErrorMessage.Should().Be("type_not_deletable");
+        result.Ok.Should().BeTrue();
+        result.RatingKey.Should().Be("5");
+        _plex.DeleteMetadataCount.Should().Be(1);
+        _plex.LastDeleteMetadataKey.Should().Be("5");
+        var row = await LastAuditAsync();
+        row.Success.Should().BeTrue();
+        row.MediaType.Should().Be("show");
+        row.Action.Should().Be("MediaAndMetadata");
     }
 
     [Fact]

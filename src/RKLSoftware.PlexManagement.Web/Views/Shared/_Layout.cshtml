@@ -17,7 +17,7 @@
 <html lang="en" data-bs-theme="dark">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>@documentTitle</title>
     <link rel="icon" type="image/png" sizes="32x32" href="~/favicon-32x32.png" asp-append-version="true" />
     <link rel="icon" type="image/png" sizes="16x16" href="~/favicon-16x16.png" asp-append-version="true" />
@@ -37,22 +37,23 @@
             }
             <a class="navbar-brand plex-wordmark" asp-controller="Home" asp-action="Index">
                 <img src="~/img/plex-icon.png" asp-append-version="true" width="28" height="28" alt="" />
-                Plex Management
+                <span class="plex-wordmark-text">Plex Management</span>
             </a>
         </div>
         @if (signedIn)
         {
             <form id="plex-search" class="plex-search" method="get" action="@searchAction" role="search">
                 <i class="bi bi-search" aria-hidden="true"></i>
-                <input type="search" name="q" value="@Context.Request.Query["q"]" aria-label="Search" autocomplete="off" />
+                <input type="search" name="q" value="@Context.Request.Query["q"]" placeholder="Search" aria-label="Search" autocomplete="off" />
             </form>
             <div class="plex-topbar-end">
-                <a class="plex-icon-btn" href="/" title="Dashboard" aria-label="Dashboard">
-                    <i class="bi bi-activity" aria-hidden="true"></i>
-                </a>
+                <div id="react-activity" class="plex-activity"></div>
                 <span class="plex-user">@givenName</span>
-                <form class="d-inline" asp-controller="Account" asp-action="LogOff" method="post">
-                    <button type="submit" class="btn btn-outline-secondary btn-sm">Log off</button>
+                <form class="d-inline plex-logoff-form" asp-controller="Account" asp-action="LogOff" method="post">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm plex-logoff" title="Log off">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                        <span class="plex-logoff-label">Log off</span>
+                    </button>
                 </form>
             </div>
         }
@@ -104,6 +105,10 @@
     <script src="~/dist/runtime.js" asp-append-version="true"></script>
     <script src="~/dist/vendor.js" asp-append-version="true"></script>
     <script src="~/dist/site.js" asp-append-version="true"></script>
+    @if (signedIn)
+    {
+        <script src="~/dist/activity.js" asp-append-version="true"></script>
+    }
     @await RenderSectionAsync("scripts", required: false)
 </body>
 </html>

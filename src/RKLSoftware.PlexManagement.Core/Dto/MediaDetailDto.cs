@@ -67,7 +67,12 @@ public sealed class MediaStreamDto
     public int StreamType { get; set; }
     public string? StreamTypeName { get; set; }
     public string? Codec { get; set; }
+    public string? Profile { get; set; }
     public string? Language { get; set; }
     public string? DisplayTitle { get; set; }
+    public int? Width { get; set; }
+    public int? Height { get; set; }
+    public int? Channels { get; set; }
+    public int? Bitrate { get; set; }
     public bool Selected { get; set; }
 }

@@ -29,7 +29,7 @@ function successHref(item: DeleteItem): string {
   if (item.type === 'episode' && item.grandparentRatingKey && item.parentRatingKey) {
     return `/Shows/${encodeURIComponent(item.grandparentRatingKey)}/Season/${encodeURIComponent(item.parentRatingKey)}`;
   }
-  if (item.type === 'episode' || item.type === 'season') {
+  if (item.type === 'episode' || item.type === 'season' || item.type === 'show') {
     return '/Shows';
   }
   return '/Movies';
@@ -48,7 +48,7 @@ function deleteErrorCopy(err: unknown): string {
     return 'The form expired. Refresh the page and try again.';
   }
   if (code === 'type_not_deletable') {
-    return 'Shows cannot be removed here. Open a season, episode, or movie.';
+    return 'This item type cannot be removed here.';
   }
   if (code === 'invalid_body') {
     return 'The request was not understood. Refresh the page and try again.';
@@ -57,13 +57,24 @@ function deleteErrorCopy(err: unknown): string {
 }
 
 function warningCopy(type: string): string {
+  if (type === 'show') {
+    return 'Deleting this show from Plex will delete every season and episode and its media file(s) from disk on the Plex server if “Allow media deletion” is enabled.';
+  }
   if (type === 'season') {
     return 'Deleting this season from Plex will delete every episode in the season and its media file(s) from disk on the Plex server if “Allow media deletion” is enabled.';
   }
   return 'Deleting from Plex will delete the media file(s) from disk on the Plex server if “Allow media deletion” is enabled. Metadata for this item is removed at the same time.';
 }
 
-export function ConfirmDeleteModal({ item, onClose }: { item: DeleteItem; onClose: () => void }) {
+export function ConfirmDeleteModal({
+  item,
+  onClose,
+  onDeleted
+}: {
+  item: DeleteItem;
+  onClose: () => void;
+  onDeleted?: () => void;
+}) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -71,6 +82,8 @@ export function ConfirmDeleteModal({ item, onClose }: { item: DeleteItem; onClos
 
   useEffect(() => {
     cancelRef.current?.focus();
+    document.body.classList.add('modal-open');
+    return () => document.body.classList.remove('modal-open');
   }, []);
 
   const paths = useMemo(
@@ -103,7 +116,11 @@ export function ConfirmDeleteModal({ item, onClose }: { item: DeleteItem; onClos
         mode: 'MediaAndMetadata',
         reason: reason.trim() || null
       });
-      window.location.assign(successHref(item));
+      if (onDeleted) {
+        onDeleted();
+      } else {
+        window.location.assign(successHref(item));
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : '';
       if (message === 'unauthenticated') {
@@ -151,9 +168,11 @@ export function ConfirmDeleteModal({ item, onClose }: { item: DeleteItem; onClos
                 <p className="mono" key={path}>{path}</p>
               )) : (
                 <p className="text-body-secondary">
-                  {item.type === 'season'
-                    ? 'Episode files live on the Plex server. Deleting the season removes them with the metadata.'
-                    : 'No file paths on this item.'}
+                  {item.type === 'show'
+                    ? 'Episode files live on the Plex server. Deleting the show removes them with the metadata.'
+                    : item.type === 'season'
+                      ? 'Episode files live on the Plex server. Deleting the season removes them with the metadata.'
+                      : 'No file paths on this item.'}
                 </p>
               )}
               <div className="mb-0">

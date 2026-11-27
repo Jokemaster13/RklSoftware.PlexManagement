@@ -58,8 +58,17 @@ public sealed class MediaApiTests : IClassFixture<ConfiguredStatusFactory>
         version.Parts.Should().ContainSingle();
         version.Parts[0].FilePath.Should().Be(@"M:\Movies\Dune (2021)\Dune.mkv");
         version.Parts[0].SizeDisplay.Should().Be("2,147,483,648 bytes (2 GiB)");
-        version.Parts[0].Streams.Should().HaveCount(2);
+        version.Parts[0].Streams.Should().HaveCount(3);
         version.Parts[0].Streams[0].StreamTypeName.Should().Be("Video");
+        version.Parts[0].Streams[0].Codec.Should().Be("hevc");
+        version.Parts[0].Streams[1].StreamTypeName.Should().Be("Audio");
+        version.Parts[0].Streams[1].Codec.Should().Be("eac3");
+        version.Parts[0].Streams[1].Language.Should().Be("eng");
+        version.Parts[0].Streams[1].Channels.Should().Be(6);
+        version.Parts[0].Streams[2].StreamTypeName.Should().Be("Subtitle");
+        version.Parts[0].Streams[2].Codec.Should().Be("srt");
+        version.Parts[0].Streams[2].DisplayTitle.Should().Be("English (SRT)");
+        dto.SubtitleSummary.Should().Be("English (SRT)");
         _factory.Plex.LastMetadataKey.Should().Be("1416");
     }
 
@@ -173,7 +182,11 @@ public sealed class MediaPageTests : IClassFixture<PlexWebApplicationFactory>
         var js = await response.Content.ReadAsStringAsync();
         js.Should().Contain("/api/metadata/");
         js.Should().Contain("/thumb");
+        js.Should().Contain("View File Info");
         js.Should().Contain("Plex server");
+        js.Should().Contain("Codec");
+        js.Should().Contain("Frame rate");
+        js.Should().Contain("Subtitles");
         js.Should().NotContain("X-Plex-Token");
         js.Should().Contain("ConfirmDeleteModal");
     }
@@ -197,7 +210,8 @@ public sealed class MediaDetailMapperTests
         MediaDetailMapper.Map(movie, allowMediaDeletion: true, enableDelete: false).CanDelete.Should().BeFalse();
         MediaDetailMapper.Map(movie, allowMediaDeletion: true, enableDelete: true).CanDelete.Should().BeTrue();
         var show = new PlexMetadataDetail { RatingKey = "5", Title = "The Wire", Type = "show" };
-        MediaDetailMapper.Map(show, allowMediaDeletion: true, enableDelete: true).CanDelete.Should().BeFalse();
+        MediaDetailMapper.Map(show, allowMediaDeletion: true, enableDelete: true).CanDelete.Should().BeTrue();
+        MediaDetailMapper.Map(show, allowMediaDeletion: true, enableDelete: false).CanDelete.Should().BeFalse();
         MediaDetailMapper.Map(show, allowMediaDeletion: true, enableDelete: true).Versions.Should().BeEmpty();
         var season = new PlexMetadataDetail { RatingKey = "12", Title = "Season 1", Type = "season" };
         MediaDetailMapper.Map(season, allowMediaDeletion: true, enableDelete: true).CanDelete.Should().BeTrue();
@@ -231,9 +245,9 @@ public sealed class MediaDetailMapperTests
                         {
                             Stream =
                             [
-                                new() { StreamType = 1, DisplayTitle = "4K HEVC", Selected = true },
-                                new() { StreamType = 2, DisplayTitle = "English", Selected = true },
-                                new() { StreamType = 3, DisplayTitle = "English (SRT)", Selected = true }
+                                new() { StreamType = 1, Codec = "hevc", DisplayTitle = "4K HEVC", Selected = true },
+                                new() { StreamType = 2, Codec = "eac3", Language = "eng", Channels = 6, DisplayTitle = "English", Selected = true },
+                                new() { StreamType = 3, Codec = "srt", Language = "eng", DisplayTitle = "English (SRT)", Selected = true }
                             ]
                         }
                     ]
@@ -251,5 +265,9 @@ public sealed class MediaDetailMapperTests
         dto.VideoSummary.Should().Be("1080p (HEVC)");
         dto.AudioSummary.Should().Be("English");
         dto.SubtitleSummary.Should().Be("English (SRT)");
+        dto.Versions[0].Parts[0].Streams[1].Codec.Should().Be("eac3");
+        dto.Versions[0].Parts[0].Streams[1].Channels.Should().Be(6);
+        dto.Versions[0].Parts[0].Streams[2].Codec.Should().Be("srt");
+        dto.Versions[0].Parts[0].Streams[2].Language.Should().Be("eng");
     }
 }

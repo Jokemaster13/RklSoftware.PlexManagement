@@ -62,6 +62,7 @@ public sealed class StatusApiController : ControllerBase
             dto.AllowMediaDeletion = info.AllowMediaDeletion;
             dto.MachineIdentifier = info.MachineIdentifier ?? dto.MachineIdentifier;
             dto.Version = info.Version ?? dto.Version;
+            dto.ServerName = string.IsNullOrWhiteSpace(info.FriendlyName) ? null : info.FriendlyName.Trim();
         }
         catch (PlexClientException ex) when (ex.Kind == PlexClientErrorKind.Unauthorized)
         {
@@ -101,9 +102,76 @@ public sealed class StatusApiController : ControllerBase
             dto.TokenValid = false;
             dto.Error = "token_rejected";
             dto.Libraries = [];
+            return Ok(dto);
         }
 
+        await FillRecentlyAddedAsync(dto, ct).ConfigureAwait(false);
         return Ok(dto);
+    }
+
+    private async Task FillRecentlyAddedAsync(PlexStatusDto dto, CancellationToken ct)
+    {
+        const int take = 12;
+        const int fetch = 50;
+        try
+        {
+            var movies = await CollectRecentlyAddedAsync(
+                    dto.Libraries.Where(l => string.Equals(l.Type, "movie", StringComparison.OrdinalIgnoreCase)),
+                    PlexLibraryType.Movie,
+                    fetch,
+                    ct)
+                .ConfigureAwait(false);
+            dto.RecentlyAddedMovies = MediaListMapper.MapRecentMovies(movies, take);
+        }
+        catch (PlexClientException ex)
+        {
+            _logger.LogWarning(ex, "Plex recently added movies failed");
+            dto.RecentlyAddedMovies = [];
+        }
+
+        try
+        {
+            var shows = await _plex.GetRecentlyAddedAsync(PlexLibraryType.Show, 0, fetch, ct)
+                .ConfigureAwait(false);
+            dto.RecentlyAddedShows = MediaListMapper.MapRecentShows(shows.Items, take);
+        }
+        catch (PlexClientException ex)
+        {
+            _logger.LogWarning(ex, "Plex recently added shows failed");
+            dto.RecentlyAddedShows = [];
+        }
+    }
+
+    private async Task<List<PlexMetadataSummary>> CollectRecentlyAddedAsync(
+        IEnumerable<LibraryDto> libraries, PlexLibraryType type, int fetch, CancellationToken ct)
+    {
+        var collected = new List<PlexMetadataSummary>();
+        var keys = libraries
+            .Select(l => l.Key)
+            .Where(k => !string.IsNullOrWhiteSpace(k))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        foreach (var key in keys)
+        {
+            try
+            {
+                var page = await _plex.GetRecentlyAddedAsync(type, 0, fetch, ct, key).ConfigureAwait(false);
+                collected.AddRange(page.Items);
+            }
+            catch (PlexClientException ex)
+            {
+                _logger.LogWarning(ex, "Plex recently added for section {SectionKey} failed", key);
+            }
+        }
+
+        if (collected.Count == 0)
+        {
+            var page = await _plex.GetRecentlyAddedAsync(type, 0, fetch, ct).ConfigureAwait(false);
+            collected.AddRange(page.Items);
+        }
+
+        return collected;
     }
 
     private static string? FormatHost(string baseUrl)

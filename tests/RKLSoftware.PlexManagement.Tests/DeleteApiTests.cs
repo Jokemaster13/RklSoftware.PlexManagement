@@ -148,16 +148,17 @@ public sealed class DeleteApiTests : IClassFixture<DeleteEnabledFactory>
     }
 
     [Fact]
-    public async Task Show_type_is_rejected()
+    public async Task Show_delete_removes_media_and_metadata()
     {
-        var before = _factory.Plex.DeleteMetadataCount;
         var (client, csrf) = await LoginAsync();
         using var response = await DeleteApiAuthTests.PostDeleteAsync(
-            client, "5", new { mode = "MediaAndMetadata", confirmationTitle = "The Wire (2002)" }, csrf);
+            client, "5", new { reason = (string?)null }, csrf);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await AuthTestHelpers.ReadErrorAsync(response)).Should().Be("type_not_deletable");
-        _factory.Plex.DeleteMetadataCount.Should().Be(before);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        _factory.Plex.LastDeleteMetadataKey.Should().Be("5");
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        payload.GetProperty("mode").GetString().Should().Be("MediaAndMetadata");
+        payload.GetProperty("ratingKey").GetString().Should().Be("5");
     }
 
     [Fact]
@@ -233,6 +234,9 @@ public sealed class DeleteApiTests : IClassFixture<DeleteEnabledFactory>
         var season = await client.GetFromJsonAsync<MediaDetailDto>("/api/metadata/12");
         season!.Type.Should().Be("season");
         season.CanDelete.Should().BeTrue();
+        var show = await client.GetFromJsonAsync<MediaDetailDto>("/api/metadata/5");
+        show!.Type.Should().Be("show");
+        show.CanDelete.Should().BeTrue();
     }
 
     private async Task<(HttpClient Client, string Csrf)> LoginAsync()

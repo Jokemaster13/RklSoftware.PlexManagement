@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { apiGet } from '../../shared/api';
 import { ConfirmDeleteModal } from '../../shared/ConfirmDeleteModal';
+import { FileInfoModal } from '../../shared/FileInfoModal';
+import type { MediaDetailDto } from '../../shared/media';
 import { Pager } from '../../shared/Pager';
 import { PosterCard } from '../../shared/PosterCard';
 import { statusErrorCopy } from '../../shared/status';
@@ -24,32 +26,18 @@ type ChildrenResponse = {
   items: EpisodeItemDto[];
 };
 
-type SeasonHeroDto = {
-  ratingKey: string;
-  type: string;
-  title: string;
-  year?: number | null;
-  confirmationDisplay: string;
-  libraryTitle?: string | null;
-  summary?: string | null;
-  contentRating?: string | null;
-  showTitle?: string | null;
-  episodeCount?: number | null;
-  parentRatingKey?: string | null;
-  canDelete: boolean;
-  allowMediaDeletion: boolean;
-};
-
 const pageSize = 50;
 
 function SeasonDetailPage({ showKey, seasonKey }: { showKey: string; seasonKey: string }) {
   const [start, setStart] = useState(0);
   const [page, setPage] = useState<ChildrenResponse | null>(null);
-  const [season, setSeason] = useState<SeasonHeroDto | null>(null);
+  const [season, setSeason] = useState<MediaDetailDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [thumbFailed, setThumbFailed] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [fileInfoOpen, setFileInfoOpen] = useState(false);
+  const [hiddenKeys, setHiddenKeys] = useState<string[]>([]);
 
   useEffect(() => {
     if (!seasonKey) {
@@ -65,7 +53,7 @@ function SeasonDetailPage({ showKey, seasonKey }: { showKey: string; seasonKey: 
       size: String(pageSize)
     });
     Promise.all([
-      apiGet<SeasonHeroDto>(`/api/metadata/${encodeURIComponent(seasonKey)}`),
+      apiGet<MediaDetailDto>(`/api/metadata/${encodeURIComponent(seasonKey)}`),
       apiGet<ChildrenResponse>(`/api/metadata/${encodeURIComponent(seasonKey)}/children?${params.toString()}`)
     ])
       .then(([hero, children]) => {
@@ -99,8 +87,8 @@ function SeasonDetailPage({ showKey, seasonKey }: { showKey: string; seasonKey: 
     };
   }, [seasonKey, start]);
 
-  const items = page?.items ?? [];
-  const total = page?.total ?? 0;
+  const items = (page?.items ?? []).filter((item) => !hiddenKeys.includes(item.ratingKey));
+  const total = Math.max(0, (page?.total ?? 0) - hiddenKeys.length);
   const showTitle = season?.showTitle || items[0]?.grandparentTitle || 'Show';
   const seasonTitle = season?.title || items[0]?.parentTitle || 'Season';
   const showHref = showKey ? `/Shows/${encodeURIComponent(showKey)}` : '/Shows';
@@ -161,6 +149,14 @@ function SeasonDetailPage({ showKey, seasonKey }: { showKey: string; seasonKey: 
                         <i className="bi bi-trash-fill" aria-hidden="true"></i>
                         Delete
                       </button>
+                      <button
+                        type="button"
+                        className="plex-cta-secondary"
+                        onClick={() => setFileInfoOpen(true)}
+                      >
+                        <i className="bi bi-info-circle" aria-hidden="true"></i>
+                        View File Info
+                      </button>
                     </div>
                   ) : null}
                   {season && !season.allowMediaDeletion ? (
@@ -188,6 +184,9 @@ function SeasonDetailPage({ showKey, seasonKey }: { showKey: string; seasonKey: 
                     thumbUrl={item.thumbUrl}
                     title={item.confirmationDisplay || item.title}
                     subtitle={item.index != null ? `Episode ${item.index}` : item.duration ?? undefined}
+                    ratingKey={item.ratingKey}
+                    type="episode"
+                    onDeleted={(key) => setHiddenKeys((keys) => keys.includes(key) ? keys : [...keys, key])}
                   />
                 ))}
               </div>
@@ -206,11 +205,14 @@ function SeasonDetailPage({ showKey, seasonKey }: { showKey: string; seasonKey: 
                 ratingKey: season.ratingKey,
                 type: season.type || 'season',
                 confirmationDisplay: season.confirmationDisplay || season.title || seasonTitle,
-                versions: [],
+                versions: season.versions ?? [],
                 parentRatingKey: season.parentRatingKey || showKey
               }}
               onClose={() => setDeleteOpen(false)}
             />
+          ) : null}
+          {fileInfoOpen && season ? (
+            <FileInfoModal item={season} onClose={() => setFileInfoOpen(false)} />
           ) : null}
         </>
       ) : null}

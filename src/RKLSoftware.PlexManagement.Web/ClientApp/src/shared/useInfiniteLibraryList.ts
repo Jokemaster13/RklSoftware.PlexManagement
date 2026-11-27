@@ -169,5 +169,15 @@ export function useInfiniteLibraryList<T extends { ratingKey: string }>(
       });
   }, [buildUrl, loadErrorFallback]);
 
-  return { items, total, loading, loadingMore, loadError, hasMore, loadMore };
+  const removeItem = useCallback((ratingKey: string) => {
+    const next = itemsRef.current.filter((item) => item.ratingKey !== ratingKey);
+    if (next.length === itemsRef.current.length) {
+      return;
+    }
+    itemsRef.current = next;
+    setItems(next);
+    setTotal((value) => Math.max(0, value - 1));
+  }, []);
+
+  return { items, total, loading, loadingMore, loadError, hasMore, loadMore, removeItem };
 }

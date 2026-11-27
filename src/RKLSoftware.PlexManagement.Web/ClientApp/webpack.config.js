@@ -8,6 +8,8 @@ module.exports = (env, argv) => {
     entry: {
       site: './src/site.ts',
       dashboard: './src/pages/dashboard/index.tsx',
+      activity: './src/pages/activityPopout/index.tsx',
+      activityPage: './src/pages/activity/index.tsx',
       movies: './src/pages/movies/index.tsx',
       shows: './src/pages/shows/index.tsx',
       showDetail: './src/pages/showDetail/index.tsx',

@@ -59,7 +59,7 @@ The user retargeted the plan to the **latest** ASP.NET MVC on .NET: **ASP.NET Co
 - The app connects to **one local** PMS instance configured in `appsettings.json` / user-secrets / environment (`Plex:BaseUrl` = `http://ip-or-hostname:32400`, `Plex:Token` = that server’s `X-Plex-Token`).
 - List all **movie** library items (paged, filterable by title).
 - List all **TV show** library items; drill into seasons and episodes.
-- View file/technical info for a movie or episode (and, read-only, for a show/season summary).
+- View file/technical info for a movie or episode (and, read-only, for a show/season summary) in a **File info** modal from the details **View File Info** button or the poster overflow menu. Video / Audio / Subtitles use the Plex gold labeled rows; file paths stay in the modal (Plex host paths).
 - Delete a **movie** or TV **episode** (or one media version of either) via the PMS API, with a clear distinction between “Plex will delete the file(s) on disk” and “metadata cleanup after files are already gone” (empty trash).
 - Confirmation UX that is fail-closed: default action is cancel; delete is disabled until the operator types the **confirmation display string** shown in the modal.
 - Audit trail of every delete and empty-trash attempt (success and failure).
@@ -992,7 +992,7 @@ public sealed class JsonAntiforgeryFailureFilter : IAlwaysRunResultFilter
 
 Not a SPA. Each Razor view:
 
-1. Renders layout (nav: Dashboard, Movies, Shows, Audit, user name, Log off).
+1. Renders layout (nav: Home, Movies, Shows, Audit; top-bar activity popout; user name, Log off).
 2. Places a single mount node with **non-secret** bootstrap data.
 3. Includes that page’s webpack bundle. **`vendor.js` is in `_Layout.cshtml`**, not copied into every view.
 
@@ -1007,6 +1007,8 @@ module.exports = {
   context: __dirname,
   entry: {
     dashboard: './src/pages/dashboard/index.tsx',
+    activity: './src/pages/activityPopout/index.tsx',
+    activityPage: './src/pages/activity/index.tsx',
     movies: './src/pages/movies/index.tsx',
     shows: './src/pages/shows/index.tsx',
     showDetail: './src/pages/showDetail/index.tsx',
@@ -1037,6 +1039,8 @@ module.exports = {
 | Entry | Output | Mount node | Page |
 | --- | --- | --- | --- |
 | `src/pages/dashboard/index.tsx` | `wwwroot/dist/dashboard.js` | `#react-dashboard` | `/` |
+| `src/pages/activityPopout/index.tsx` | `wwwroot/dist/activity.js` | `#react-activity` | layout (signed-in) |
+| `src/pages/activity/index.tsx` | `wwwroot/dist/activityPage.js` | `#react-activity-page` | `/Activity` |
 | `src/pages/movies/index.tsx` | `wwwroot/dist/movies.js` | `#react-movies` | `/Movies` |
 | `src/pages/shows/index.tsx` | `wwwroot/dist/shows.js` | `#react-shows` | `/Shows` |
 | `src/pages/showDetail/index.tsx` | `wwwroot/dist/showDetail.js` | `#react-show-detail` | `/Shows/{id}` |
@@ -1093,6 +1097,10 @@ public interface IPlexClient
     Task<IReadOnlyList<PlexSection>> GetSectionsAsync(CancellationToken ct);
     Task<PlexPagedResult<PlexMetadataSummary>> GetSectionItemsAsync(
         string sectionKey, PlexLibraryType type, int start, int size, string? titleQuery, CancellationToken ct);
+    Task<PlexPagedResult<PlexMetadataSummary>> GetRecentlyAddedAsync(
+        PlexLibraryType type, int start, int size, CancellationToken ct, string? sectionKey = null);
+    Task<IReadOnlyList<PlexSessionItem>> GetSessionsAsync(CancellationToken ct);
+    Task<IReadOnlyList<PlexActivityItem>> GetActivitiesAsync(CancellationToken ct);
     Task<PlexMetadataDetail> GetMetadataAsync(string ratingKey, CancellationToken ct);
     Task<PlexPagedResult<PlexMetadataSummary>> GetChildrenAsync(string ratingKey, int start, int size, CancellationToken ct);
     Task DeleteMetadataAsync(string ratingKey, CancellationToken ct);
@@ -1149,7 +1157,10 @@ Add the token **per request** (`request.Headers.TryAddWithoutValidation("X-Plex-
 | App need | HTTP | Path | Notes |
 | --- | --- | --- | --- |
 | LAN reachability | GET | `/identity` | Often works **without** a valid token. Use for `Reachable` only. |
-| Server info + `allowMediaDeletion` | GET | `/` | Token required. JSON `MediaContainer.allowMediaDeletion` (boolean). Also `machineIdentifier`, `version`. |
+| Server info + `allowMediaDeletion` | GET | `/` | Token required. JSON `MediaContainer.allowMediaDeletion` (boolean). Also `machineIdentifier`, `version`, `friendlyName`. |
+| Recently added | GET | `/library/sections/{key}/all?type=1&sort=addedAt:desc` (movies) or `/library/recentlyAdded?type=2` (shows) | Token required. Movies keep `type=movie` only (PMS global recentlyAdded often mixes seasons). TV collapsed to unique shows. |
+| Now playing | GET | `/status/sessions` | Token required. Do not surface player IP in the UI. |
+| Server jobs | GET | `/activities` | Token required. 404 → empty list. |
 | Libraries (token check) | GET | `/library/sections` | Filter `type` = `movie` / `show`. 401 = bad token. |
 | Movies in a section | GET | `/library/sections/{sectionKey}/all?type=1` | Pagination headers |
 | Shows in a section | GET | `/library/sections/{sectionKey}/all?type=2` | Pagination headers |
@@ -1471,7 +1482,7 @@ public sealed class AuditRowDto
 
 The configured target is a **local Plex Media Server**. Operators set `Plex:BaseUrl` to that machine’s HTTP API (`http://ip-or-hostname:32400`) and `Plex:Token` to that server’s `X-Plex-Token`. The app does not log into plex.tv, does not discover servers, and does not use plex.direct.
 
-Dashboard on `/` mounts `dashboard.js`, which calls `GET /api/status`.
+Dashboard on `/` mounts `dashboard.js`, which calls `GET /api/status`. Signed-in layout also mounts `activity.js` on the top-bar activity icon.
 
 ```csharp
 public sealed class PlexStatusDto
@@ -1483,8 +1494,11 @@ public sealed class PlexStatusDto
     public string? MachineIdentifier { get; set; }
     public string? Version { get; set; }
     public string? BaseUrlHost { get; set; }      // host:port only, never token
+    public string? ServerName { get; set; }       // PMS friendlyName from GET /
     public string? Error { get; set; }            // unreachable | token_rejected | not_configured | null
     public IList<LibraryDto> Libraries { get; set; } = [];
+    public IList<MovieListItemDto> RecentlyAddedMovies { get; set; } = [];
+    public IList<MovieListItemDto> RecentlyAddedShows { get; set; } = [];
 }
 ```
 
@@ -1571,16 +1585,16 @@ v1 therefore exposes **two honest operations**, plus a maintenance action:
 
 > Deleting from Plex **will delete the media file(s) from disk** on the Plex server if “Allow media deletion” is enabled. This application cannot delete “metadata only” while files remain in the library folder — Plex would re-add them on the next scan.
 
-**Allowed targets in v1**
+**Allowed targets**
 
-- Movie (`type=movie`) — `MediaAndMetadata` or `MediaVersion`
+- Movie (`type=movie`) — `MediaAndMetadata`
 - Episode (`type=episode`) — same
-- Show (`type=show`) — **not offered**. Navigate to episodes.
-- Season — **not offered**.
+- Season (`type=season`) — same (removes every episode in the season)
+- Show (`type=show`) — same (removes every season and episode)
 
 **Confirmation UX (React `ConfirmDeleteModal`)**
 
-1. Operator clicks **Delete…** on the media page (hidden for show/season; disabled if `allowMediaDeletion` is false or `canDelete` is false).
+1. Operator clicks **Delete** on the media page, or **Remove movie/show** on a poster-card overflow menu (disabled if `allowMediaDeletion` is false or `canDelete` is false).
 2. Modal shows `confirmationDisplay`, type, full file path(s), total size of **this item’s** parts, version count.
 3. Operator selects mode. For `MediaVersion`, a list of versions with path + size; one must be selected.
 4. Text field: “Type this exactly to confirm:” and show `confirmationDisplay` as the target. Compare trim + ordinal ignore-case with the **server-computed** `ConfirmationDisplay` from a fresh `GetMetadataAsync` (not a client-supplied string we blindly trust beyond the match). Reject empty/whitespace.
@@ -1748,7 +1762,9 @@ sequenceDiagram
 
 ### Page-level React behavior (concise)
 
-- **Dashboard:** status pill (`Reachable` / `TokenValid` / `AllowMediaDeletion`), library table, last identity latency, link to movies/shows, empty-trash control per library (Operator + EnableDelete; type the library title). If unreachable, other pages show the same error string from `/api/status` or their own call.
+- **Dashboard:** PMS friendly name (not host:port), recently added movie and show posters, library table, link to movies/shows, empty-trash control per library (Operator + EnableDelete; type the library title). If unreachable, other pages show the same error string from `/api/status` or their own call.
+- **Activity popout:** top-bar `bi-activity` icon (all signed-in pages) opens a popout attached to that icon with Plex status pills, version / machine id / latency, and a **Live activity** button to `/Activity`.
+- **Live activity:** `/Activity` polls `GET /api/activity` (~5s) for now-playing sessions and server jobs. No player IP.
 - **Movies / Shows:** poster grid; append the next `start`/`size` page on scroll. Card click → MVC URL (full navigation), not a React route.
 - **Show / season:** nested tables. No delete.
 - **Media:** definition list + versions table + delete button (leaf types only).
@@ -1761,6 +1777,8 @@ sequenceDiagram
 Greenfield — all interfaces are new. Canonical JSON for the browser (camelCase via MVC `AddJsonOptions`):
 
 **`GET /api/status`** — see `PlexStatusDto`. 200 always if authenticated; failures are flags + `error`, not HTTP 502, so the dashboard can render. v1 uses **200 + flags** so React does not special-case transport vs PMS.
+
+**`GET /api/activity`** — now-playing sessions (`GET /status/sessions`) plus server jobs (`GET /activities`). No player IP. 401 unauthenticated; PMS failures use the usual `PlexApiResults` mapping.
 
 **`GET /api/libraries`**
 
@@ -2071,7 +2089,7 @@ Set `Plex__Token` (and optionally `Plex__BaseUrl`) as IIS environment variables 
 2. Clone. Copy `.env.example` to `.env`. Set `Plex__Token` to the local PMS `X-Plex-Token` ([how to find it](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/) — header, not query string). Compose already sets `Plex__BaseUrl=http://host.docker.internal:32400` (not plex.direct). PMS must accept connections from Docker (not bind-only `127.0.0.1` if the container cannot use that loopback).
 3. Open `RKLSoftware.PlexManagement.sln` in Visual Studio. Set startup project **docker-compose**. F5. (CLI: `docker compose up --build`.) Log in with the seeded admin (`Seed:Username` / `Seed:Password`).
 4. Reset the seed password with Tools against the same `data` folder: `dotnet run --project src/RKLSoftware.PlexManagement.Tools -- reset-password --user admin --password <new>`. Clear `Seed:Password`. Add further operators with `add-user --user --password --full-name --email`. There is no in-app users page.
-5. Confirm dashboard: Reachable, Token valid, and whether **Allow media deletion** is on. Enable it on PMS only if operators will delete files (Settings → Library).
+5. Confirm dashboard recently-added rails, then the top-bar activity popout: Reachable, Token valid, and whether **Allow media deletion** is on. Enable it on PMS only if operators will delete files (Settings → Library).
 6. Leave `Features:EnableDelete=false` until a junk test file has been deleted successfully in a disposable library.
 7. Production Compose: set `Plex__Token` in the orchestrator secret store, `Auth__CookieSecureAlways=true` behind TLS, keep `EnableDelete=false` until rehearsal. Backup the `plexmgmt-data` volume. Alternate: IIS in-process + `Plex__Token` environment variable + a durable `Data:Root` folder.
 
@@ -2082,7 +2100,7 @@ Set `Plex__Token` (and optionally `Plex__BaseUrl`) as IIS environment variables 
 | Risk | Severity | Mitigation |
 | --- | --- | --- |
 | Operator deletes a whole show’s files | **High** | **Show- and season-level delete omitted in v1**; no bulk API |
-| PMS “Allow media deletion” off → confusing failures | **Medium** | Surface `allowMediaDeletion` from `GET /` on the dashboard and disable Delete; map any DELETE non-2xx to the same copy + log status |
+| PMS “Allow media deletion” off → confusing failures | **Medium** | Surface `allowMediaDeletion` from `GET /` in the activity popout and disable Delete; map any DELETE non-2xx to the same copy + log status |
 | Token committed to git | **High** | Example config, user-secrets, env vars, README, code review checklist |
 | Large libraries / unpaged fetch OOMs the process | **Medium** | Always send container size; never `ToList()` all movies in memory for v1 UI |
 | Webpack not run / wrong WorkingDirectory → blank React mounts | **Low** | MSBuild `WorkingDirectory=ClientApp`; `output.path=../wwwroot/dist`; vendor.js in layout; README `npm run watch` |

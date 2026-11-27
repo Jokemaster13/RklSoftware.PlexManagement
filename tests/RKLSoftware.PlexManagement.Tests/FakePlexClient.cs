@@ -10,6 +10,7 @@ public sealed class FakePlexClient : IPlexClient
     {
         MachineIdentifier = "m1",
         Version = "1.40.0",
+        FriendlyName = "Living Room",
         AllowMediaDeletion = true
     };
 
@@ -115,6 +116,9 @@ public sealed class FakePlexClient : IPlexClient
     public Exception? ServerInfoError { get; set; }
     public Exception? SectionsError { get; set; }
     public Exception? SectionItemsError { get; set; }
+    public Exception? RecentlyAddedError { get; set; }
+    public Exception? SessionsError { get; set; }
+    public Exception? ActivitiesError { get; set; }
     public Exception? ChildrenError { get; set; }
     public Exception? MetadataError { get; set; }
     public Exception? ThumbError { get; set; }
@@ -148,6 +152,30 @@ public sealed class FakePlexClient : IPlexClient
     }
 
     public (string SectionKey, PlexLibraryType Type, int Start, int Size, string? TitleQuery)? LastSectionItems { get; private set; }
+    public (PlexLibraryType Type, int Start, int Size, string? SectionKey)? LastRecentlyAdded { get; private set; }
+    public IReadOnlyList<PlexSessionItem> Sessions { get; set; } = [];
+    public IReadOnlyList<PlexActivityItem> Activities { get; set; } = [];
+    public PlexPagedResult<PlexMetadataSummary> RecentlyAddedMovies { get; set; } = new()
+    {
+        Total = 2,
+        Start = 0,
+        Size = 2,
+        Items =
+        [
+            new() { RatingKey = "1416", Title = "Dune", Year = 2021, DurationMs = 9_300_000, Type = "movie" },
+            new() { RatingKey = "7", Title = "Heat", Year = 1995, DurationMs = 10_200_000, Type = "movie" }
+        ]
+    };
+    public PlexPagedResult<PlexMetadataSummary> RecentlyAddedShows { get; set; } = new()
+    {
+        Total = 1,
+        Start = 0,
+        Size = 1,
+        Items =
+        [
+            new() { RatingKey = "5", Title = "The Wire", Year = 2002, LeafCount = 60, Type = "show" }
+        ]
+    };
     public (string RatingKey, int Start, int Size)? LastChildren { get; private set; }
     public string? LastMetadataKey { get; private set; }
     public string? LastThumbKey { get; private set; }
@@ -174,6 +202,28 @@ public sealed class FakePlexClient : IPlexClient
 
         return Task.FromResult(type == PlexLibraryType.Show ? ShowItems : SectionItems);
     }
+
+    public Task<PlexPagedResult<PlexMetadataSummary>> GetRecentlyAddedAsync(
+        PlexLibraryType type, int start, int size, CancellationToken ct, string? sectionKey = null)
+    {
+        LastRecentlyAdded = (type, start, size, sectionKey);
+        if (RecentlyAddedError is not null)
+        {
+            return Task.FromException<PlexPagedResult<PlexMetadataSummary>>(RecentlyAddedError);
+        }
+
+        return Task.FromResult(type == PlexLibraryType.Show ? RecentlyAddedShows : RecentlyAddedMovies);
+    }
+
+    public Task<IReadOnlyList<PlexSessionItem>> GetSessionsAsync(CancellationToken ct)
+        => SessionsError is null
+            ? Task.FromResult(Sessions)
+            : Task.FromException<IReadOnlyList<PlexSessionItem>>(SessionsError);
+
+    public Task<IReadOnlyList<PlexActivityItem>> GetActivitiesAsync(CancellationToken ct)
+        => ActivitiesError is null
+            ? Task.FromResult(Activities)
+            : Task.FromException<IReadOnlyList<PlexActivityItem>>(ActivitiesError);
 
     public Task<PlexPagedResult<PlexMetadataSummary>> GetChildrenAsync(
         string ratingKey, int start, int size, CancellationToken ct)
@@ -305,13 +355,19 @@ public sealed class FakePlexClient : IPlexClient
                             [
                                 new()
                                 {
-                                    Id = "20", StreamType = 1, Codec = "hevc", DisplayTitle = "4K HEVC",
+                                    Id = "20", StreamType = 1, Codec = "hevc", Profile = "main 10",
+                                    DisplayTitle = "4K HEVC", Width = 1920, Height = 800, Bitrate = 8000,
                                     Selected = true
                                 },
                                 new()
                                 {
                                     Id = "21", StreamType = 2, Codec = "eac3", Language = "eng",
-                                    DisplayTitle = "English", Selected = true
+                                    DisplayTitle = "English", Channels = 6, Bitrate = 640, Selected = true
+                                },
+                                new()
+                                {
+                                    Id = "22", StreamType = 3, Codec = "srt", Language = "eng",
+                                    DisplayTitle = "English (SRT)", Selected = true
                                 }
                             ]
                         }

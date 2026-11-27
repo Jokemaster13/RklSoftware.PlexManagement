@@ -51,6 +51,8 @@ export function ConfirmEmptyTrashModal({
 
   useEffect(() => {
     cancelRef.current?.focus();
+    document.body.classList.add('modal-open');
+    return () => document.body.classList.remove('modal-open');
   }, []);
 
   const confirmationOk = matchesConfirmation(typed, library.title);
@@ -89,7 +91,7 @@ export function ConfirmEmptyTrashModal({
     <>
       <div className="modal-backdrop fade show"></div>
       <div className="modal fade show d-block" tabIndex={-1} role="presentation">
-        <div className="modal-dialog modal-dialog-centered modal-lg">
+        <div className="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
           <form
             className="modal-content"
             role="dialog"

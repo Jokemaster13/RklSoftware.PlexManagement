@@ -22,7 +22,7 @@ Private ASP.NET Core 10 MVC operator console for a local Plex Media Server. Each
    dotnet run --project src/RKLSoftware.PlexManagement.Tools -- reset-password --user admin --password <new>
    ```
    Pass `--data-root` when Tools should write the Compose volume files instead of `src/RKLSoftware.PlexManagement.Web/data`.
-6. Confirm the dashboard: Reachable, Token valid, and whether **Allow media deletion** is on. Enable it on PMS only if operators will delete files (Settings → Library).
+6. Confirm the dashboard recently-added rails, then open the top-bar activity icon: Reachable, Token valid, and whether **Allow media deletion** is on. Enable it on PMS only if operators will delete files (Settings → Library). **Live activity** on that popout shows what is playing.
 7. Leave `Features:EnableDelete=false` until a junk test file has been deleted successfully in a disposable library.
 
 ## Run in Visual Studio (container)
@@ -67,7 +67,7 @@ Host inner loop (user-secrets, not committed):
 dotnet user-secrets set "Plex:Token" "<local-pms-token>" --project src/RKLSoftware.PlexManagement.Web
 ```
 
-Compose / production: set `Plex__Token` in `.env` or the process environment (orchestrator secret store in production). After sign-in, `/` mounts `dashboard.js`, which calls `GET /api/status` (cookie required) and shows host:port (never the token), version, machine id, and library names. Empty URL or token is `not_configured` and does not fail process start. There is no live PMS in CI; tests use a fake handler.
+Compose / production: set `Plex__Token` in `.env` or the process environment (orchestrator secret store in production). After sign-in, `/` mounts `dashboard.js`, which calls `GET /api/status` (cookie required) and shows the Plex server name (never the token), recently added movies and shows, and library names. The top-bar activity icon opens Plex status (version, machine id, latency) and links to `/Activity` for live sessions. Empty URL or token is `not_configured` and does not fail process start. There is no live PMS in CI; tests use a fake handler.
 
 ## Backup `plexmgmt-data`
 

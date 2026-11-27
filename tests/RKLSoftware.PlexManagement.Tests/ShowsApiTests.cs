@@ -236,9 +236,10 @@ public sealed class ShowsPageTests : IClassFixture<PlexWebApplicationFactory>
         js.Should().Contain("/Shows/");
         js.Should().Contain("IntersectionObserver");
         js.Should().Contain("Loading more");
+        js.Should().Contain("View File Info");
+        js.Should().Contain("Remove show");
         js.Should().NotContain("Pagination");
         js.Should().NotContain("X-Plex-Token");
-        js.Should().NotContain("Delete");
     }
 
     [Fact]
@@ -248,8 +249,9 @@ public sealed class ShowsPageTests : IClassFixture<PlexWebApplicationFactory>
         js.Should().Contain("/api/metadata/");
         js.Should().Contain("/children");
         js.Should().Contain("/Season/");
+        js.Should().Contain("View File Info");
+        js.Should().Contain("Remove season");
         js.Should().NotContain("X-Plex-Token");
-        js.Should().NotContain("Delete");
     }
 
     [Fact]
@@ -260,6 +262,8 @@ public sealed class ShowsPageTests : IClassFixture<PlexWebApplicationFactory>
         js.Should().Contain("/children");
         js.Should().Contain("/Media/");
         js.Should().Contain("ConfirmDeleteModal");
+        js.Should().Contain("View File Info");
+        js.Should().Contain("Remove episode");
         js.Should().Contain("Delete");
         js.Should().NotContain("X-Plex-Token");
     }

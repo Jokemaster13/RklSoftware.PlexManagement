@@ -160,6 +160,8 @@ public sealed class MoviesPageTests : IClassFixture<PlexWebApplicationFactory>
         js.Should().Contain("/Media/");
         js.Should().Contain("IntersectionObserver");
         js.Should().Contain("Loading more");
+        js.Should().Contain("View File Info");
+        js.Should().Contain("Remove movie");
         js.Should().NotContain("Pagination");
         js.Should().NotContain("X-Plex-Token");
     }

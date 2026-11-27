@@ -1,83 +1,17 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { apiGet } from '../../shared/api';
-import { statusErrorCopy } from '../../shared/status';
 import { ConfirmDeleteModal } from '../../shared/ConfirmDeleteModal';
-
-type MediaStreamDto = {
-  streamId?: string | null;
-  streamType: number;
-  streamTypeName?: string | null;
-  codec?: string | null;
-  language?: string | null;
-  displayTitle?: string | null;
-  selected: boolean;
-};
-
-type MediaPartDto = {
-  partId: string;
-  filePath?: string | null;
-  sizeBytes?: number | null;
-  sizeDisplay?: string | null;
-  container?: string | null;
-  streams: MediaStreamDto[];
-};
-
-type MediaVersionDto = {
-  mediaId: string;
-  container?: string | null;
-  videoCodec?: string | null;
-  videoProfile?: string | null;
-  videoFrameRate?: string | null;
-  audioCodec?: string | null;
-  resolution?: string | null;
-  width?: number | null;
-  height?: number | null;
-  audioChannels?: number | null;
-  bitrate?: number | null;
-  duration?: string | null;
-  parts: MediaPartDto[];
-};
-
-type MediaDetailDto = {
-  ratingKey: string;
-  type: string;
-  title: string;
-  year?: number | null;
-  confirmationDisplay: string;
-  libraryTitle?: string | null;
-  librarySectionId?: number | null;
-  guid?: string | null;
-  duration?: string | null;
-  durationLabel?: string | null;
-  summary?: string | null;
-  contentRating?: string | null;
-  studio?: string | null;
-  directors: string[];
-  genres: string[];
-  cast: string[];
-  videoSummary?: string | null;
-  audioSummary?: string | null;
-  subtitleSummary?: string | null;
-  showTitle?: string | null;
-  seasonTitle?: string | null;
-  seasonIndex?: number | null;
-  episodeIndex?: number | null;
-  childCount?: number | null;
-  episodeCount?: number | null;
-  parentRatingKey?: string | null;
-  grandparentRatingKey?: string | null;
-  canDelete: boolean;
-  allowMediaDeletion: boolean;
-  versions: MediaVersionDto[];
-};
+import { FileInfoModal } from '../../shared/FileInfoModal';
+import type { MediaDetailDto } from '../../shared/media';
+import { statusErrorCopy } from '../../shared/status';
 
 function isLeaf(type: string): boolean {
   return type === 'movie' || type === 'episode';
 }
 
 function canRemove(type: string): boolean {
-  return type === 'movie' || type === 'episode' || type === 'season';
+  return type === 'movie' || type === 'episode' || type === 'season' || type === 'show';
 }
 
 function libraryKind(type: string): string {
@@ -109,6 +43,7 @@ function MediaDetailPage({ ratingKey }: { ratingKey: string }) {
   const [loading, setLoading] = useState(true);
   const [thumbFailed, setThumbFailed] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [fileInfoOpen, setFileInfoOpen] = useState(false);
 
   useEffect(() => {
     if (!ratingKey) {
@@ -204,8 +139,8 @@ function MediaDetailPage({ ratingKey }: { ratingKey: string }) {
                     {item.durationLabel || item.duration ? <span>{item.durationLabel || item.duration}</span> : null}
                     {genres.length > 0 ? <span>{genres.join(', ')}</span> : null}
                   </div>
-                  {removable ? (
-                    <div className="plex-actions">
+                  <div className="plex-actions">
+                    {removable ? (
                       <button
                         type="button"
                         className="plex-cta"
@@ -215,7 +150,24 @@ function MediaDetailPage({ ratingKey }: { ratingKey: string }) {
                         <i className="bi bi-trash-fill" aria-hidden="true"></i>
                         Delete
                       </button>
-                    </div>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="plex-cta-secondary"
+                      onClick={() => setFileInfoOpen(true)}
+                    >
+                      <i className="bi bi-info-circle" aria-hidden="true"></i>
+                      View File Info
+                    </button>
+                  </div>
+                  {removable && !item.allowMediaDeletion ? (
+                    <p className="text-body-secondary">
+                      Plex has Allow media deletion turned off (Settings → Library). This app will not call DELETE.
+                    </p>
+                  ) : removable && !item.canDelete ? (
+                    <p className="text-body-secondary">
+                      Deletes are turned off in this app (Features:EnableDelete).
+                    </p>
                   ) : null}
                   {item.summary ? <SummaryBlock text={item.summary} /> : null}
                   {leaf ? (
@@ -261,87 +213,11 @@ function MediaDetailPage({ ratingKey }: { ratingKey: string }) {
               </div>
             </div>
           </div>
-          {leaf ? (
-            <div className="plex-files">
-              <div className="alert alert-info" role="note">
-                Paths are on the Plex server, not this web server.
-              </div>
-              {item.versions.length === 0 ? (
-                <p className="text-body-secondary">No media files on this item.</p>
-              ) : item.versions.map((version, versionIndex) => (
-                <article className="card mb-3" key={version.mediaId || String(versionIndex)}>
-                  <div className="card-header">Version {version.mediaId || versionIndex + 1}</div>
-                  <div className="card-body">
-                    <dl className="row">
-                      <dt className="col-sm-3">Container</dt>
-                      <dd className="col-sm-9">{version.container || '—'}</dd>
-                      <dt className="col-sm-3">Video</dt>
-                      <dd className="col-sm-9">
-                        {[version.videoCodec, version.videoProfile].filter(Boolean).join(' / ') || '—'}
-                      </dd>
-                      <dt className="col-sm-3">Resolution</dt>
-                      <dd className="col-sm-9">{version.resolution || '—'}</dd>
-                      <dt className="col-sm-3">Frame rate</dt>
-                      <dd className="col-sm-9">{version.videoFrameRate || '—'}</dd>
-                      <dt className="col-sm-3">Audio</dt>
-                      <dd className="col-sm-9">
-                        {version.audioCodec || '—'}
-                        {version.audioChannels != null ? ` (${version.audioChannels} ch)` : ''}
-                      </dd>
-                      <dt className="col-sm-3">Bitrate</dt>
-                      <dd className="col-sm-9">{version.bitrate ?? '—'}</dd>
-                      <dt className="col-sm-3">Duration</dt>
-                      <dd className="col-sm-9">{version.duration ?? '—'}</dd>
-                    </dl>
-                    {version.parts.map((part, partIndex) => (
-                      <div key={part.partId || String(partIndex)}>
-                        <h3 className="h6">Part {part.partId || partIndex + 1}</h3>
-                        <p className="mono mb-1">{part.filePath || '—'}</p>
-                        <p className="text-body-secondary">{part.sizeDisplay || '—'} · {part.container || 'container unknown'}</p>
-                        {part.streams.length > 0 ? (
-                          <div className="table-responsive">
-                            <table className="table table-sm table-hover align-middle">
-                              <thead>
-                                <tr>
-                                  <th>Type</th>
-                                  <th>Codec</th>
-                                  <th>Language</th>
-                                  <th>Title</th>
-                                  <th>Selected</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {part.streams.map((stream, streamIndex) => (
-                                  <tr key={stream.streamId || String(streamIndex)}>
-                                    <td>{stream.streamTypeName || stream.streamType}</td>
-                                    <td>{stream.codec || '—'}</td>
-                                    <td>{stream.language || '—'}</td>
-                                    <td>{stream.displayTitle || '—'}</td>
-                                    <td>{stream.selected ? 'Yes' : 'No'}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : null}
-          {removable && !item.allowMediaDeletion ? (
-            <p className="plex-files text-body-secondary">
-              Plex has Allow media deletion turned off (Settings → Library). This app will not call DELETE.
-            </p>
-          ) : removable && !item.canDelete ? (
-            <p className="plex-files text-body-secondary">
-              Deletes are turned off in this app (Features:EnableDelete).
-            </p>
-          ) : null}
           {deleteOpen ? (
             <ConfirmDeleteModal item={item} onClose={() => setDeleteOpen(false)} />
+          ) : null}
+          {fileInfoOpen ? (
+            <FileInfoModal item={item} onClose={() => setFileInfoOpen(false)} />
           ) : null}
         </>
       ) : null}

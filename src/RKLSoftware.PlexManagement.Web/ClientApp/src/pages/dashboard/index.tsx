@@ -1,22 +1,8 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { getStatus, statusErrorCopy, type LibraryDto, type PlexStatusDto } from '../../shared/status';
+import { PosterCard } from '../../shared/PosterCard';
+import { getStatus, statusErrorCopy, type LibraryDto, type PlexStatusDto, type RecentItemDto } from '../../shared/status';
 import { ConfirmEmptyTrashModal } from './ConfirmEmptyTrashModal';
-
-function StatusCard({ label, ok, unknown }: { label: string; ok: boolean; unknown?: boolean }) {
-  const value = unknown ? '—' : ok ? 'Yes' : 'No';
-  const tone = unknown ? 'secondary' : ok ? 'success' : 'danger';
-  return (
-    <div className="col-md-4">
-      <div className={`card h-100 border-${tone}`}>
-        <div className="card-body">
-          <div className="text-body-secondary small">{label}</div>
-          <div className={`fs-4 fw-semibold text-${tone}`}>{value}</div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function libraryHref(library: LibraryDto): string {
   return library.type === 'show' ? '/Shows' : '/Movies';
@@ -32,29 +18,69 @@ function typeLabel(type: string): string {
   return type;
 }
 
+function RecentRow({
+  title,
+  items,
+  empty,
+  hrefFor,
+  subtitleFor,
+  hiddenKeys,
+  onDeleted
+}: {
+  title: string;
+  items: RecentItemDto[];
+  empty: string;
+  hrefFor: (item: RecentItemDto) => string;
+  subtitleFor: (item: RecentItemDto) => string | undefined;
+  hiddenKeys: string[];
+  onDeleted: (ratingKey: string) => void;
+}) {
+  const visible = items.filter((item) => !hiddenKeys.includes(item.ratingKey));
+  return (
+    <section className="recent-row">
+      <h2>{title}</h2>
+      {visible.length === 0 ? (
+        <p className="text-body-secondary mb-0">{empty}</p>
+      ) : (
+        <div className="poster-grid">
+          {visible.map((item) => (
+            <PosterCard
+              key={item.ratingKey}
+              href={hrefFor(item)}
+              thumbUrl={item.thumbUrl}
+              title={item.confirmationDisplay || item.title}
+              subtitle={subtitleFor(item)}
+              ratingKey={item.ratingKey}
+              type={item.type}
+              onDeleted={onDeleted}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Dashboard() {
   const [status, setStatus] = useState<PlexStatusDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [elapsedMs, setElapsedMs] = useState<number | null>(null);
   const [emptyTrashLibrary, setEmptyTrashLibrary] = useState<LibraryDto | null>(null);
   const [emptyTrashNotice, setEmptyTrashNotice] = useState<string | null>(null);
+  const [hiddenKeys, setHiddenKeys] = useState<string[]>([]);
 
   useEffect(() => {
     let cancelled = false;
-    const started = performance.now();
     getStatus()
       .then((data) => {
         if (cancelled) {
           return;
         }
-        setElapsedMs(Math.round(performance.now() - started));
         setStatus(data);
       })
       .catch((err: unknown) => {
         if (cancelled) {
           return;
         }
-        setElapsedMs(Math.round(performance.now() - started));
         const message = err instanceof Error ? err.message : 'Unable to load status.';
         if (message === 'unauthenticated') {
           window.location.assign('/Account/Login');
@@ -96,32 +122,11 @@ function Dashboard() {
         <i className="bi bi-speedometer2 fs-3 text-primary" aria-hidden="true"></i>
         <div>
           <h1 className="h3 mb-0">Dashboard</h1>
-          {status.baseUrlHost ? <p className="text-primary mb-0">{status.baseUrlHost}</p> : null}
+          {status.serverName ? <p className="text-primary mb-0">{status.serverName}</p> : null}
         </div>
-      </div>
-      <div className="row g-3 mb-4" role="group" aria-label="Plex status">
-        <StatusCard label="Reachable" ok={status.reachable} unknown={!status.configured} />
-        <StatusCard label="Token valid" ok={status.tokenValid} unknown={!status.configured} />
-        <StatusCard
-          label="Allow media deletion"
-          ok={status.allowMediaDeletion}
-          unknown={!status.tokenValid}
-        />
       </div>
       {message ? <div className="alert alert-danger" role="alert">{message}</div> : null}
-      <div className="card mb-4">
-        <div className="card-body">
-          <dl className="row mb-0">
-            <dt className="col-sm-3">Version</dt>
-            <dd className="col-sm-9">{status.version ?? '—'}</dd>
-            <dt className="col-sm-3">Machine id</dt>
-            <dd className="col-sm-9 mono">{status.machineIdentifier ?? '—'}</dd>
-            <dt className="col-sm-3">Status latency</dt>
-            <dd className="col-sm-9">{elapsedMs != null ? `${elapsedMs} ms` : '—'}</dd>
-          </dl>
-        </div>
-      </div>
-      <div className="d-flex gap-2 mb-3">
+      <div className="d-flex flex-wrap gap-2 mb-4">
         <a className="btn btn-outline-primary" href="/Movies">
           <i className="bi bi-film me-1" aria-hidden="true"></i>
           Movies
@@ -131,6 +136,30 @@ function Dashboard() {
           Shows
         </a>
       </div>
+      {status.tokenValid ? (
+        <>
+          <RecentRow
+            title="Recently added movies"
+            items={status.recentlyAddedMovies ?? []}
+            empty="No recently added movies."
+            hrefFor={(item) => `/Media/${encodeURIComponent(item.ratingKey)}`}
+            subtitleFor={(item) => item.year != null ? String(item.year) : undefined}
+            hiddenKeys={hiddenKeys}
+            onDeleted={(key) => setHiddenKeys((keys) => keys.includes(key) ? keys : [...keys, key])}
+          />
+          <RecentRow
+            title="Recently added TV shows"
+            items={status.recentlyAddedShows ?? []}
+            empty="No recently added TV shows."
+            hrefFor={(item) => `/Shows/${encodeURIComponent(item.ratingKey)}`}
+            subtitleFor={(item) =>
+              item.leafCount != null ? `${item.leafCount} episodes` : item.year != null ? String(item.year) : undefined
+            }
+            hiddenKeys={hiddenKeys}
+            onDeleted={(key) => setHiddenKeys((keys) => keys.includes(key) ? keys : [...keys, key])}
+          />
+        </>
+      ) : null}
       <h2 className="h5 mb-3">Libraries</h2>
       {emptyTrashNotice ? <div className="alert alert-success" role="status">{emptyTrashNotice}</div> : null}
       {status.libraries.length === 0 ? (

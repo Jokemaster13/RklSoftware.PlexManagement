@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { apiGet } from '../../shared/api';
+import { ConfirmDeleteModal } from '../../shared/ConfirmDeleteModal';
+import { FileInfoModal } from '../../shared/FileInfoModal';
+import type { MediaDetailDto } from '../../shared/media';
 import { Pager } from '../../shared/Pager';
 import { PosterCard } from '../../shared/PosterCard';
 import { statusErrorCopy } from '../../shared/status';
@@ -22,31 +25,18 @@ type ChildrenResponse = {
   items: SeasonItemDto[];
 };
 
-type ShowHeroDto = {
-  ratingKey: string;
-  type: string;
-  title: string;
-  year?: number | null;
-  confirmationDisplay: string;
-  libraryTitle?: string | null;
-  summary?: string | null;
-  contentRating?: string | null;
-  durationLabel?: string | null;
-  directors: string[];
-  genres: string[];
-  childCount?: number | null;
-  episodeCount?: number | null;
-};
-
 const pageSize = 50;
 
 function ShowDetailPage({ ratingKey }: { ratingKey: string }) {
   const [start, setStart] = useState(0);
   const [page, setPage] = useState<ChildrenResponse | null>(null);
-  const [show, setShow] = useState<ShowHeroDto | null>(null);
+  const [show, setShow] = useState<MediaDetailDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [thumbFailed, setThumbFailed] = useState(false);
+  const [hiddenKeys, setHiddenKeys] = useState<string[]>([]);
+  const [fileInfoOpen, setFileInfoOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   useEffect(() => {
     if (!ratingKey) {
@@ -62,7 +52,7 @@ function ShowDetailPage({ ratingKey }: { ratingKey: string }) {
       size: String(pageSize)
     });
     Promise.all([
-      apiGet<ShowHeroDto>(`/api/metadata/${encodeURIComponent(ratingKey)}`),
+      apiGet<MediaDetailDto>(`/api/metadata/${encodeURIComponent(ratingKey)}`),
       apiGet<ChildrenResponse>(`/api/metadata/${encodeURIComponent(ratingKey)}/children?${params.toString()}`)
     ])
       .then(([hero, children]) => {
@@ -96,8 +86,8 @@ function ShowDetailPage({ ratingKey }: { ratingKey: string }) {
     };
   }, [ratingKey, start]);
 
-  const items = page?.items ?? [];
-  const total = page?.total ?? 0;
+  const items = (page?.items ?? []).filter((item) => !hiddenKeys.includes(item.ratingKey));
+  const total = Math.max(0, (page?.total ?? 0) - hiddenKeys.length);
   const title = show?.title || items[0]?.parentTitle || 'Show';
   const thumbSrc = `/api/metadata/${encodeURIComponent(ratingKey)}/thumb`;
   const genres = show?.genres?.filter(Boolean) ?? [];
@@ -145,6 +135,27 @@ function ShowDetailPage({ ratingKey }: { ratingKey: string }) {
                     {show?.episodeCount != null ? <span>{show.episodeCount} episodes</span> : null}
                     {genres.length > 0 ? <span>{genres.join(', ')}</span> : null}
                   </div>
+                  {show ? (
+                    <div className="plex-actions">
+                      <button
+                        type="button"
+                        className="plex-cta"
+                        disabled={!show.canDelete || !show.allowMediaDeletion}
+                        onClick={() => setDeleteOpen(true)}
+                      >
+                        <i className="bi bi-trash-fill" aria-hidden="true"></i>
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        className="plex-cta-secondary"
+                        onClick={() => setFileInfoOpen(true)}
+                      >
+                        <i className="bi bi-info-circle" aria-hidden="true"></i>
+                        View File Info
+                      </button>
+                    </div>
+                  ) : null}
                   {show?.summary ? <div className="plex-summary"><p>{show.summary}</p></div> : null}
                 </div>
               </div>
@@ -162,6 +173,9 @@ function ShowDetailPage({ ratingKey }: { ratingKey: string }) {
                     thumbUrl={item.thumbUrl}
                     title={item.confirmationDisplay || item.title || (item.index != null ? `Season ${item.index}` : item.ratingKey)}
                     subtitle={item.leafCount != null ? `${item.leafCount} episodes` : undefined}
+                    ratingKey={item.ratingKey}
+                    type="season"
+                    onDeleted={(key) => setHiddenKeys((keys) => keys.includes(key) ? keys : [...keys, key])}
                   />
                 ))}
               </div>
@@ -174,6 +188,20 @@ function ShowDetailPage({ ratingKey }: { ratingKey: string }) {
               onChange={setStart}
             />
           </div>
+          {fileInfoOpen && show ? (
+            <FileInfoModal item={show} onClose={() => setFileInfoOpen(false)} />
+          ) : null}
+          {deleteOpen && show ? (
+            <ConfirmDeleteModal
+              item={{
+                ratingKey: show.ratingKey,
+                type: show.type || 'show',
+                confirmationDisplay: show.confirmationDisplay || show.title || title,
+                versions: show.versions ?? []
+              }}
+              onClose={() => setDeleteOpen(false)}
+            />
+          ) : null}
         </>
       ) : null}
     </section>

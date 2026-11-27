@@ -10,6 +10,9 @@ public sealed class PlexStatusDto
     public string? MachineIdentifier { get; set; }
     public string? Version { get; set; }
     public string? BaseUrlHost { get; set; }
+    public string? ServerName { get; set; }
     public string? Error { get; set; }
     public IList<LibraryDto> Libraries { get; set; } = [];
+    public IList<MovieListItemDto> RecentlyAddedMovies { get; set; } = [];
+    public IList<MovieListItemDto> RecentlyAddedShows { get; set; } = [];
 }

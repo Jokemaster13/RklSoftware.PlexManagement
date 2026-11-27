@@ -6,6 +6,16 @@ export type LibraryDto = {
   type: string;
 };
 
+export type RecentItemDto = {
+  ratingKey: string;
+  title: string;
+  type?: string | null;
+  year?: number | null;
+  leafCount?: number | null;
+  thumbUrl?: string | null;
+  confirmationDisplay: string;
+};
+
 export type PlexStatusDto = {
   configured: boolean;
   reachable: boolean;
@@ -15,8 +25,11 @@ export type PlexStatusDto = {
   machineIdentifier?: string | null;
   version?: string | null;
   baseUrlHost?: string | null;
+  serverName?: string | null;
   error?: string | null;
   libraries: LibraryDto[];
+  recentlyAddedMovies: RecentItemDto[];
+  recentlyAddedShows: RecentItemDto[];
 };
 
 export function getStatus(): Promise<PlexStatusDto> {

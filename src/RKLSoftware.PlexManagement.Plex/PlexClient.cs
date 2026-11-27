@@ -38,6 +38,7 @@ public sealed class PlexClient : IPlexClient
         {
             MachineIdentifier = container.MachineIdentifier,
             Version = container.Version,
+            FriendlyName = container.FriendlyName,
             AllowMediaDeletion = container.AllowMediaDeletion
         };
     }
@@ -67,6 +68,43 @@ public sealed class PlexClient : IPlexClient
                 path, _options.RequestTimeoutSeconds, ct, start, size)
             .ConfigureAwait(false);
         return ToPage(container);
+    }
+
+    public async Task<PlexPagedResult<PlexMetadataSummary>> GetRecentlyAddedAsync(
+        PlexLibraryType type, int start, int size, CancellationToken ct, string? sectionKey = null)
+    {
+        start = Math.Max(0, start);
+        size = Math.Clamp(size, 1, 100);
+        var path = string.IsNullOrWhiteSpace(sectionKey)
+            ? $"/library/recentlyAdded?type={(int)type}"
+            : $"/library/sections/{Uri.EscapeDataString(sectionKey)}/all?type={(int)type}&sort=addedAt:desc";
+        var container = await GetJsonAsync<PlexMetadataContainer>(
+                path, _options.RequestTimeoutSeconds, ct, start, size)
+            .ConfigureAwait(false);
+        return ToPage(container);
+    }
+
+    public async Task<IReadOnlyList<PlexSessionItem>> GetSessionsAsync(CancellationToken ct)
+    {
+        var container = await GetJsonAsync<PlexSessionsContainer>(
+                "/status/sessions", _options.RequestTimeoutSeconds, ct)
+            .ConfigureAwait(false);
+        return container.Metadata ?? [];
+    }
+
+    public async Task<IReadOnlyList<PlexActivityItem>> GetActivitiesAsync(CancellationToken ct)
+    {
+        try
+        {
+            var container = await GetJsonAsync<PlexActivitiesContainer>(
+                    "/activities", _options.RequestTimeoutSeconds, ct)
+                .ConfigureAwait(false);
+            return container.Activity ?? [];
+        }
+        catch (PlexClientException ex) when (ex.Kind == PlexClientErrorKind.NotFound)
+        {
+            return [];
+        }
     }
 
     public async Task<PlexPagedResult<PlexMetadataSummary>> GetChildrenAsync(

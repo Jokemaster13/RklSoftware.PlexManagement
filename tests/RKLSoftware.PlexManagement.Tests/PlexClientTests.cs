@@ -43,7 +43,7 @@ public sealed class PlexClientTests
         {
             Respond = req => req.RequestUri!.AbsolutePath == "/"
                 ? ScriptedPlexHandler.Json(
-                    """{"MediaContainer":{"machineIdentifier":"abc","version":"1.40.0","allowMediaDeletion":true}}""")
+                    """{"MediaContainer":{"machineIdentifier":"abc","version":"1.40.0","friendlyName":"Living Room","allowMediaDeletion":true}}""")
                 : ScriptedPlexHandler.Json("""{"MediaContainer":{}}""", HttpStatusCode.NotFound)
         };
         var client = CreateClient(handler);
@@ -52,6 +52,7 @@ public sealed class PlexClientTests
 
         info.AllowMediaDeletion.Should().BeTrue();
         info.MachineIdentifier.Should().Be("abc");
+        info.FriendlyName.Should().Be("Living Room");
         handler.Requests[0].Uri.ToString().Should().Be("http://127.0.0.1:32400/");
         handler.Requests[0].Token.Should().Be(Token);
     }
@@ -266,6 +267,88 @@ public sealed class PlexClientTests
         var client = CreateClient(handler);
         await client.EmptyTrashAsync("1", CancellationToken.None);
         handler.Requests.Should().ContainSingle(r => r.Method == "PUT");
+    }
+
+    [Fact]
+    public async Task GetRecentlyAdded_sends_type_and_container_headers()
+    {
+        var handler = new ScriptedPlexHandler
+        {
+            Respond = _ => ScriptedPlexHandler.Json(
+                """{"MediaContainer":{"size":1,"totalSize":8,"offset":0,"Metadata":[{"ratingKey":1416,"title":"Dune","type":"movie"}]}}""")
+        };
+        var client = CreateClient(handler);
+
+        var page = await client.GetRecentlyAddedAsync(PlexLibraryType.Movie, 0, 12, CancellationToken.None);
+
+        page.Items.Should().ContainSingle();
+        page.Items[0].Title.Should().Be("Dune");
+        handler.Requests.Should().ContainSingle();
+        handler.Requests[0].Method.Should().Be("GET");
+        handler.Requests[0].Uri.AbsolutePath.Should().Be("/library/recentlyAdded");
+        handler.Requests[0].Uri.Query.Should().Be("?type=1");
+        handler.Requests[0].ContainerStart.Should().Be("0");
+        handler.Requests[0].ContainerSize.Should().Be("12");
+        handler.Requests[0].Token.Should().Be(Token);
+        handler.Requests[0].Uri.ToString().Should().NotContain(Token);
+    }
+
+    [Fact]
+    public async Task GetRecentlyAdded_section_sorts_by_addedAt()
+    {
+        var handler = new ScriptedPlexHandler
+        {
+            Respond = _ => ScriptedPlexHandler.Json(
+                """{"MediaContainer":{"size":1,"totalSize":1,"offset":0,"Metadata":[{"ratingKey":1416,"title":"Dune","type":"movie"}]}}""")
+        };
+        var client = CreateClient(handler);
+
+        var page = await client.GetRecentlyAddedAsync(PlexLibraryType.Movie, 0, 12, CancellationToken.None, "1");
+
+        page.Items.Should().ContainSingle();
+        handler.Requests.Should().ContainSingle();
+        handler.Requests[0].Uri.AbsolutePath.Should().Be("/library/sections/1/all");
+        handler.Requests[0].Uri.Query.Should().Be("?type=1&sort=addedAt:desc");
+        handler.Requests[0].Token.Should().Be(Token);
+        handler.Requests[0].Uri.ToString().Should().NotContain(Token);
+    }
+
+    [Fact]
+    public async Task GetSessions_reads_now_playing_and_keeps_token_in_header()
+    {
+        var handler = new ScriptedPlexHandler
+        {
+            Respond = _ => ScriptedPlexHandler.Json(
+                """{"MediaContainer":{"size":1,"Metadata":[{"sessionKey":"8","ratingKey":1416,"title":"Dune","type":"movie","viewOffset":1000,"duration":9000,"User":{"title":"ruud"},"Player":{"title":"TV","address":"10.0.0.9","state":"playing"},"Session":{"location":"lan"}}]}}""")
+        };
+        var client = CreateClient(handler);
+
+        var sessions = await client.GetSessionsAsync(CancellationToken.None);
+
+        sessions.Should().ContainSingle();
+        sessions[0].Title.Should().Be("Dune");
+        sessions[0].User!.Title.Should().Be("ruud");
+        sessions[0].Player!.Address.Should().Be("10.0.0.9");
+        handler.Requests.Should().ContainSingle();
+        handler.Requests[0].Uri.AbsolutePath.Should().Be("/status/sessions");
+        handler.Requests[0].Token.Should().Be(Token);
+        handler.Requests[0].Uri.ToString().Should().NotContain(Token);
+    }
+
+    [Fact]
+    public async Task GetActivities_not_found_returns_empty()
+    {
+        var handler = new ScriptedPlexHandler
+        {
+            Respond = _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        };
+        var client = CreateClient(handler);
+
+        var activities = await client.GetActivitiesAsync(CancellationToken.None);
+
+        activities.Should().BeEmpty();
+        handler.Requests.Should().ContainSingle();
+        handler.Requests[0].Uri.AbsolutePath.Should().Be("/activities");
     }
 
     [Fact]

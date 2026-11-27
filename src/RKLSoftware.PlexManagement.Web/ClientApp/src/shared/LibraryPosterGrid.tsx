@@ -5,6 +5,7 @@ import { useInfiniteLibraryList } from './useInfiniteLibraryList';
 export type LibraryPosterItem = {
   ratingKey: string;
   title: string;
+  type?: string | null;
   year?: number | null;
   duration?: string | null;
   leafCount?: number | null;
@@ -59,7 +60,7 @@ export function LibraryPosterGrid({
   hrefFor: (item: LibraryPosterItem) => string;
   subtitleFor: (item: LibraryPosterItem) => string | undefined;
 }) {
-  const { items, loading, loadingMore, loadError, hasMore, loadMore } =
+  const { items, loading, loadingMore, loadError, hasMore, loadMore, removeItem } =
     useInfiniteLibraryList<LibraryPosterItem>(
       endpoint,
       sectionKey,
@@ -90,6 +91,9 @@ export function LibraryPosterGrid({
             thumbUrl={item.thumbUrl}
             title={item.confirmationDisplay || item.title}
             subtitle={subtitleFor(item)}
+            ratingKey={item.ratingKey}
+            type={item.type || (noun === 'shows' ? 'show' : 'movie')}
+            onDeleted={removeItem}
           />
         ))}
       </div>

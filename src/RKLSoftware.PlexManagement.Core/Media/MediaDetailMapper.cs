@@ -12,7 +12,8 @@ public static class MediaDetailMapper
         var leaf = Is(type, "movie") || Is(type, "episode");
         var episode = Is(type, "episode");
         var season = Is(type, "season");
-        var deletable = leaf || season;
+        var show = Is(type, "show");
+        var deletable = leaf || season || show;
         return new MediaDetailDto
         {
             RatingKey = item.RatingKey ?? "",
@@ -97,8 +98,13 @@ public static class MediaDetailMapper
                 _ => $"Type {stream.StreamType}"
             },
             Codec = stream.Codec,
-            Language = stream.Language,
+            Profile = stream.Profile,
+            Language = stream.Language ?? stream.LanguageCode,
             DisplayTitle = stream.DisplayTitle,
+            Width = stream.Width,
+            Height = stream.Height,
+            Channels = stream.Channels,
+            Bitrate = stream.Bitrate,
             Selected = stream.Selected
         };
 
