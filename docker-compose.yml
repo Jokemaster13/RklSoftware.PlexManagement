@@ -1,0 +1,27 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5088:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Data__Root: "/app/data"
+      Plex__BaseUrl: "http://host.docker.internal:32400"
+      Plex__Token: "${Plex__Token}"
+      Features__EnableDelete: "false"
+      Auth__CookieSecureAlways: "false"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - plexmgmt-data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+volumes:
+  plexmgmt-data:

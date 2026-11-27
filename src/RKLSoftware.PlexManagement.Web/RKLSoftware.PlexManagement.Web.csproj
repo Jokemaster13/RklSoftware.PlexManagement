@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>rkl-plex-management-web-8f3c2a91</UserSecretsId>
+    <ClientAppDir>$(MSBuildProjectDirectory)\ClientApp</ClientAppDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RKLSoftware.PlexManagement.Core\RKLSoftware.PlexManagement.Core.csproj" />
+    <ProjectReference Include="..\RKLSoftware.PlexManagement.Plex\RKLSoftware.PlexManagement.Plex.csproj" />
+    <ProjectReference Include="..\RKLSoftware.PlexManagement.Services\RKLSoftware.PlexManagement.Services.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+  </ItemGroup>
+
+  <Target Name="NpmInstall" BeforeTargets="WebpackBuild"
+          Condition="'$(SkipWebpack)' != 'true' AND !Exists('$(ClientAppDir)\node_modules')">
+    <Exec Command="npm ci" WorkingDirectory="$(ClientAppDir)" />
+  </Target>
+
+  <Target Name="WebpackBuild" BeforeTargets="SyncWebpackStaticWebAssets;BeforeBuild"
+          Condition="'$(SkipWebpack)' != 'true'">
+    <Exec Command="npm run build -- --mode production" WorkingDirectory="$(ClientAppDir)"
+          Condition="'$(Configuration)' == 'Release'" />
+    <Exec Command="npm run build -- --mode development"
+          WorkingDirectory="$(ClientAppDir)"
+          Condition="'$(Configuration)' != 'Release'" />
+  </Target>
+
+  <!-- Release webpack writes no source maps (and cleans leftover Debug maps). Content
+       items were globbed at evaluation, so drop missing wwwroot files before SWA. -->
+  <Target Name="EnsureLogsDirectory" AfterTargets="Build">
+    <MakeDir Directories="$(MSBuildProjectDirectory)\logs" />
+    <MakeDir Directories="$(OutputPath)logs" />
+  </Target>
+
+  <Target Name="EnsurePublishLogsDirectory" AfterTargets="Publish">
+    <MakeDir Directories="$(PublishDir)logs" />
+  </Target>
+
+  <Target Name="SyncWebpackStaticWebAssets" BeforeTargets="ResolveProjectStaticWebAssets">
+    <ItemGroup>
+      <Content Remove="wwwroot\dist\**\*.map" Condition="'$(Configuration)' == 'Release'" />
+      <_MissingWwwroot Include="@(Content)"
+                       Condition="$([System.String]::Copy('%(Identity)').Replace('\','/').StartsWith('wwwroot/')) AND !Exists('%(FullPath)')" />
+      <Content Remove="@(_MissingWwwroot)" />
+    </ItemGroup>
+  </Target>
+</Project>

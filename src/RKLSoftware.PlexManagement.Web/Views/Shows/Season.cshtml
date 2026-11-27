@@ -1,0 +1,11 @@
+@{
+    ViewData["Title"] = "Season";
+}
+
+<div id="react-season-detail"
+     data-show-key="@ViewData["ShowKey"]"
+     data-season-key="@ViewData["SeasonKey"]"></div>
+
+@section scripts {
+    <script src="~/dist/seasonDetail.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,70 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36511.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{B11A0001-0001-4000-8000-000000000001}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{B11A0001-0001-4000-8000-000000000002}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "RKLSoftware.PlexManagement.Core", "src\RKLSoftware.PlexManagement.Core\RKLSoftware.PlexManagement.Core.csproj", "{6B1E8C2A-4D3F-4A11-9E22-A1B2C3D4E5F0}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "RKLSoftware.PlexManagement.Plex", "src\RKLSoftware.PlexManagement.Plex\RKLSoftware.PlexManagement.Plex.csproj", "{7C2F9D3B-5E40-4B22-8F33-B2C3D4E5F061}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "RKLSoftware.PlexManagement.Services", "src\RKLSoftware.PlexManagement.Services\RKLSoftware.PlexManagement.Services.csproj", "{8D3E0E4C-6F51-4C33-9044-C3D4E5F06172}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "RKLSoftware.PlexManagement.Web", "src\RKLSoftware.PlexManagement.Web\RKLSoftware.PlexManagement.Web.csproj", "{9E4F1F5D-7062-4D44-A155-D4E5F0617283}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "RKLSoftware.PlexManagement.Tools", "src\RKLSoftware.PlexManagement.Tools\RKLSoftware.PlexManagement.Tools.csproj", "{A05F206E-8173-4E55-B266-E5F061728394}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "RKLSoftware.PlexManagement.Tests", "tests\RKLSoftware.PlexManagement.Tests\RKLSoftware.PlexManagement.Tests.csproj", "{B160317F-9284-4F66-C377-F061728394A5}"
+EndProject
+Project("{E53339B2-1760-4266-BCC7-CA923CBCF16C}") = "docker-compose", "docker-compose.dcproj", "{C2714280-A395-4077-D488-061728394A5B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6B1E8C2A-4D3F-4A11-9E22-A1B2C3D4E5F0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1E8C2A-4D3F-4A11-9E22-A1B2C3D4E5F0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1E8C2A-4D3F-4A11-9E22-A1B2C3D4E5F0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1E8C2A-4D3F-4A11-9E22-A1B2C3D4E5F0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7C2F9D3B-5E40-4B22-8F33-B2C3D4E5F061}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7C2F9D3B-5E40-4B22-8F33-B2C3D4E5F061}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7C2F9D3B-5E40-4B22-8F33-B2C3D4E5F061}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7C2F9D3B-5E40-4B22-8F33-B2C3D4E5F061}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8D3E0E4C-6F51-4C33-9044-C3D4E5F06172}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8D3E0E4C-6F51-4C33-9044-C3D4E5F06172}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8D3E0E4C-6F51-4C33-9044-C3D4E5F06172}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8D3E0E4C-6F51-4C33-9044-C3D4E5F06172}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9E4F1F5D-7062-4D44-A155-D4E5F0617283}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9E4F1F5D-7062-4D44-A155-D4E5F0617283}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9E4F1F5D-7062-4D44-A155-D4E5F0617283}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9E4F1F5D-7062-4D44-A155-D4E5F0617283}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A05F206E-8173-4E55-B266-E5F061728394}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A05F206E-8173-4E55-B266-E5F061728394}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A05F206E-8173-4E55-B266-E5F061728394}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A05F206E-8173-4E55-B266-E5F061728394}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B160317F-9284-4F66-C377-F061728394A5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B160317F-9284-4F66-C377-F061728394A5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B160317F-9284-4F66-C377-F061728394A5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B160317F-9284-4F66-C377-F061728394A5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C2714280-A395-4077-D488-061728394A5B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C2714280-A395-4077-D488-061728394A5B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C2714280-A395-4077-D488-061728394A5B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C2714280-A395-4077-D488-061728394A5B}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{6B1E8C2A-4D3F-4A11-9E22-A1B2C3D4E5F0} = {B11A0001-0001-4000-8000-000000000001}
+		{7C2F9D3B-5E40-4B22-8F33-B2C3D4E5F061} = {B11A0001-0001-4000-8000-000000000001}
+		{8D3E0E4C-6F51-4C33-9044-C3D4E5F06172} = {B11A0001-0001-4000-8000-000000000001}
+		{9E4F1F5D-7062-4D44-A155-D4E5F0617283} = {B11A0001-0001-4000-8000-000000000001}
+		{A05F206E-8173-4E55-B266-E5F061728394} = {B11A0001-0001-4000-8000-000000000001}
+		{B160317F-9284-4F66-C377-F061728394A5} = {B11A0001-0001-4000-8000-000000000002}
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,7 @@
+services:
+  web:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Auth__CookieSecureAlways: "false"
+    ports:
+      - "5088:8080"

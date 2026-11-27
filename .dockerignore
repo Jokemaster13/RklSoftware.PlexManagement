@@ -1,0 +1,13 @@
+**/.git
+**/.vs
+**/.env
+**/bin
+**/obj
+**/data
+**/logs
+**/node_modules
+**/wwwroot/dist
+**/TestResults
+**/*.user
+**/*.md
+!README.md

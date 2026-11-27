@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>PlexManagement.Tools</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RKLSoftware.PlexManagement.Core\RKLSoftware.PlexManagement.Core.csproj" />
+    <ProjectReference Include="..\RKLSoftware.PlexManagement.Services\RKLSoftware.PlexManagement.Services.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

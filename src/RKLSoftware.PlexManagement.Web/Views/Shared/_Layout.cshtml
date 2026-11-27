@@ -1,0 +1,109 @@
+@using System.Security.Claims
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var searchAction = controller == "Shows" ? "/Shows" : "/Movies";
+    var givenName = User.FindFirst(ClaimTypes.GivenName)?.Value;
+    var railHome = controller == "Home";
+    var railMovies = controller is "Movies" or "Media";
+    var railShows = controller == "Shows";
+    var railAudit = controller == "Audit";
+    var pageTitle = ViewData["Title"] as string;
+    var documentTitle = string.IsNullOrWhiteSpace(pageTitle)
+        ? "Plex Management"
+        : $"Plex Management - {pageTitle}";
+}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@documentTitle</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="~/favicon-32x32.png" asp-append-version="true" />
+    <link rel="icon" type="image/png" sizes="16x16" href="~/favicon-16x16.png" asp-append-version="true" />
+    <link rel="shortcut icon" href="~/favicon.ico" asp-append-version="true" />
+    <link rel="apple-touch-icon" sizes="180x180" href="~/apple-touch-icon.png" asp-append-version="true" />
+    <link rel="stylesheet" href="~/dist/site.css" asp-append-version="true" />
+</head>
+<body class="@(signedIn ? "plex-shell" : "d-flex flex-column min-vh-100")">
+    <header class="navbar plex-topbar">
+        <div class="plex-topbar-start">
+            @if (signedIn)
+            {
+                <button type="button" class="plex-icon-btn" id="plex-rail-toggle" aria-label="Open menu"
+                        aria-controls="plex-drawer" aria-expanded="false">
+                    <i class="bi bi-list" aria-hidden="true"></i>
+                </button>
+            }
+            <a class="navbar-brand plex-wordmark" asp-controller="Home" asp-action="Index">
+                <img src="~/img/plex-icon.png" asp-append-version="true" width="28" height="28" alt="" />
+                Plex Management
+            </a>
+        </div>
+        @if (signedIn)
+        {
+            <form id="plex-search" class="plex-search" method="get" action="@searchAction" role="search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" name="q" value="@Context.Request.Query["q"]" aria-label="Search" autocomplete="off" />
+            </form>
+            <div class="plex-topbar-end">
+                <a class="plex-icon-btn" href="/" title="Dashboard" aria-label="Dashboard">
+                    <i class="bi bi-activity" aria-hidden="true"></i>
+                </a>
+                <span class="plex-user">@givenName</span>
+                <form class="d-inline" asp-controller="Account" asp-action="LogOff" method="post">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">Log off</button>
+                </form>
+            </div>
+        }
+    </header>
+    @if (signedIn)
+    {
+        <aside class="plex-rail" aria-label="Main">
+            <nav class="plex-rail-nav">
+                <a class="plex-rail-item @(railHome ? "active" : null)" href="/" title="Home" aria-label="Home" aria-current="@(railHome ? "page" : null)">
+                    <i class="bi @(railHome ? "bi-house-fill" : "bi-house")" aria-hidden="true"></i>
+                </a>
+                <a class="plex-rail-item @(railMovies ? "active" : null)" href="/Movies" title="Movies" aria-label="Movies" aria-current="@(railMovies ? "page" : null)">
+                    <i class="bi bi-film" aria-hidden="true"></i>
+                </a>
+                <a class="plex-rail-item @(railShows ? "active" : null)" href="/Shows" title="TV Shows" aria-label="TV Shows" aria-current="@(railShows ? "page" : null)">
+                    <i class="bi bi-tv" aria-hidden="true"></i>
+                </a>
+                <a class="plex-rail-item @(railAudit ? "active" : null)" href="/Audit" title="Audit" aria-label="Audit" aria-current="@(railAudit ? "page" : null)">
+                    <i class="bi bi-clock-history" aria-hidden="true"></i>
+                </a>
+            </nav>
+        </aside>
+        <div class="plex-drawer-backdrop" id="plex-drawer-backdrop"></div>
+        <aside class="plex-drawer" id="plex-drawer" aria-label="Menu">
+            <nav class="plex-drawer-nav">
+                <a class="plex-drawer-item @(railHome ? "active" : null)" href="/" aria-current="@(railHome ? "page" : null)">
+                    <i class="bi @(railHome ? "bi-house-fill" : "bi-house")" aria-hidden="true"></i>
+                    Home
+                </a>
+                <a class="plex-drawer-item @(railMovies ? "active" : null)" href="/Movies" aria-current="@(railMovies ? "page" : null)">
+                    <i class="bi bi-film" aria-hidden="true"></i>
+                    Movies
+                </a>
+                <a class="plex-drawer-item @(railShows ? "active" : null)" href="/Shows" aria-current="@(railShows ? "page" : null)">
+                    <i class="bi bi-tv" aria-hidden="true"></i>
+                    TV Shows
+                </a>
+                <a class="plex-drawer-item @(railAudit ? "active" : null)" href="/Audit" aria-current="@(railAudit ? "page" : null)">
+                    <i class="bi bi-clock-history" aria-hidden="true"></i>
+                    Audit
+                </a>
+            </nav>
+        </aside>
+    }
+    <main class="@(signedIn ? "plex-main" : "container-fluid app-main py-4 flex-grow-1")">
+        @Html.AntiForgeryToken()
+        @RenderBody()
+    </main>
+    <script src="~/dist/runtime.js" asp-append-version="true"></script>
+    <script src="~/dist/vendor.js" asp-append-version="true"></script>
+    <script src="~/dist/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("scripts", required: false)
+</body>
+</html>
